@@ -80,8 +80,8 @@ app.get('/api/health', (req, res) => {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Serve static assets in production
-if (process.env.NODE_ENV === 'production') {
+// Serve static assets in production (non-Vercel monolithic hosting like Render)
+if (process.env.NODE_ENV === 'production' && !process.env.VERCEL) {
   app.use(express.static(path.join(__dirname, '../frontend/dist')));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api')) {
@@ -103,7 +103,11 @@ app.use((err, req, res, next) => {
 });
 
 // ─── Start Server ──────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`\n🚀 Veritas AI Backend running on http://localhost:${PORT}`);
-  console.log(`📡 Health: http://localhost:${PORT}/api/health\n`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`\n🚀 Veritas AI Backend running on http://localhost:${PORT}`);
+    console.log(`📡 Health: http://localhost:${PORT}/api/health\n`);
+  });
+}
+
+export default app;
