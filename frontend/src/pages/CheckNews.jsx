@@ -151,14 +151,15 @@ export default function CheckNews() {
     let interval;
     if (isLoading) {
       setLoadingStep(0);
+      const totalSteps = analysisMode === 'summarize' ? 4 : 7;
       interval = setInterval(() => {
-        setLoadingStep((prev) => (prev < 3 ? prev + 1 : prev));
-      }, 700);
+        setLoadingStep((prev) => (prev < totalSteps - 1 ? prev + 1 : prev));
+      }, 850);
     } else {
       setLoadingStep(0);
     }
     return () => clearInterval(interval);
-  }, [isLoading]);
+  }, [isLoading, analysisMode]);
 
   const showToast = (msg) => {
     setToastMessage(msg);
@@ -214,10 +215,13 @@ export default function CheckNews() {
   };
 
   const verificationSteps = [
-    'Parsing narrative & extracting factual propositions',
-    'Querying multi-registry evidence archives (Reuters, AP, WHO, IEEE)',
-    'Detecting claim discrepancies & corroborating statistics',
-    'Synthesizing step-by-step AI reasoning chain & Truth Score'
+    'Extracting claims & factual propositions',
+    'Searching trusted official sources (Search Round 1)',
+    'Investigating additional evidence & reformulating queries (Round 2 & 3)',
+    'Checking source independence & original source lineage',
+    'Evaluating evidence sufficiency & uncertainty metrics',
+    'Building claim-evidence knowledge graph',
+    'Generating 10-point transparent fact-checking report'
   ];
 
   const summarizerSteps = [
@@ -500,7 +504,7 @@ export default function CheckNews() {
                     {analysisMode === 'summarize' ? 'AI News Summarization Engine' : 'AI Evidence Retrieval & Reasoning Pipeline'}
                   </div>
                   <span style={{ fontSize: 12, color: 'var(--color-on-surface-variant)' }}>
-                    Step {loadingStep + 1} of 4
+                    Step {loadingStep + 1} of {currentSteps.length}
                   </span>
                 </div>
 

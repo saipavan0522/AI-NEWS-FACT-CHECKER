@@ -60,6 +60,21 @@ export const factCheckAPI = {
   getById: (id) =>
     api.get(`/factcheck/${id}`),
 
+  getClaims: (id) =>
+    api.get(`/factcheck/${id}/claims`),
+
+  getEvidence: (id) =>
+    api.get(`/factcheck/${id}/evidence`),
+
+  getGraph: (id) =>
+    api.get(`/factcheck/${id}/graph`),
+
+  getSources: (id) =>
+    api.get(`/factcheck/${id}/sources`),
+
+  getInvestigation: (id) =>
+    api.get(`/factcheck/${id}/investigation`),
+
   getHistory: (params = {}) =>
     api.get('/factcheck/history', { params }),
 

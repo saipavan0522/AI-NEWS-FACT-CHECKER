@@ -2,25 +2,35 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import TruthGauge from '../components/TruthGauge';
+import ClaimEvidenceGraph from '../components/ClaimEvidenceGraph';
+import EvidenceInvestigationCard from '../components/EvidenceInvestigationCard';
+import EvidenceSufficiencyCard from '../components/EvidenceSufficiencyCard';
+import SourceLineageCard from '../components/SourceLineageCard';
+import ExplainableReportCard from '../components/ExplainableReportCard';
 import { factCheckAPI } from '../utils/api';
 
 const VERDICT_CONFIG = {
-  TRUE:         { label: 'True',         color: '#16a34a', bg: '#dcfce7', icon: 'check_circle' },
-  MOSTLY_TRUE:  { label: 'Mostly True',  color: '#059669', bg: '#d1fae5', icon: 'check_circle' },
-  MISLEADING:   { label: 'Misleading',   color: '#ca8a04', bg: '#fef9c3', icon: 'warning' },
-  MOSTLY_FALSE: { label: 'Mostly False', color: '#ea580c', bg: '#ffedd5', icon: 'cancel' },
-  FALSE:        { label: 'False',        color: '#dc2626', bg: '#fee2e2', icon: 'cancel' },
-  UNVERIFIED:   { label: 'Unverified',   color: '#737686', bg: '#f1f5f9', icon: 'help' },
+  TRUE:                  { label: 'True',                  color: '#16a34a', bg: '#dcfce7', icon: 'check_circle' },
+  MOSTLY_TRUE:           { label: 'Mostly True',           color: '#059669', bg: '#d1fae5', icon: 'check_circle' },
+  MISLEADING:            { label: 'Misleading',            color: '#ca8a04', bg: '#fef9c3', icon: 'warning' },
+  MOSTLY_FALSE:          { label: 'Mostly False',          color: '#ea580c', bg: '#ffedd5', icon: 'cancel' },
+  FALSE:                 { label: 'False',                 color: '#dc2626', bg: '#fee2e2', icon: 'cancel' },
+  UNVERIFIED:            { label: 'Unverified',            color: '#737686', bg: '#f1f5f9', icon: 'help' },
+  INSUFFICIENT_EVIDENCE: { label: 'Insufficient Evidence', color: '#737686', bg: '#f1f5f9', icon: 'search_off' },
+  NOT_ENOUGH_EVIDENCE:   { label: 'Not Enough Evidence',   color: '#737686', bg: '#f1f5f9', icon: 'search_off' },
+  CONFLICTING_EVIDENCE:  { label: 'Conflicting Evidence',  color: '#ea580c', bg: '#ffedd5', icon: 'balance' },
 };
 
 const CLAIM_VERDICT = {
-  true:                { label: 'True',                color: '#16a34a', bg: '#dcfce7' },
-  mostly_true:         { label: 'Mostly True',         color: '#059669', bg: '#d1fae5' },
-  partly_true:         { label: 'Partly True',         color: '#ea580c', bg: '#ffedd5' },
-  misleading:          { label: 'Misleading',          color: '#ca8a04', bg: '#fef9c3' },
-  false:               { label: 'False',               color: '#dc2626', bg: '#fee2e2' },
-  not_enough_evidence: { label: 'Not Enough Evidence', color: '#737686', bg: '#f1f5f9' },
-  unverified:          { label: 'Unverified',          color: '#737686', bg: '#f1f5f9' },
+  true:                  { label: 'True',                  color: '#16a34a', bg: '#dcfce7' },
+  mostly_true:           { label: 'Mostly True',           color: '#059669', bg: '#d1fae5' },
+  partly_true:           { label: 'Partly True',           color: '#ea580c', bg: '#ffedd5' },
+  misleading:            { label: 'Misleading',            color: '#ca8a04', bg: '#fef9c3' },
+  false:                 { label: 'False',                 color: '#dc2626', bg: '#fee2e2' },
+  not_enough_evidence:   { label: 'Not Enough Evidence',   color: '#737686', bg: '#f1f5f9' },
+  insufficient_evidence: { label: 'Insufficient Evidence', color: '#737686', bg: '#f1f5f9' },
+  conflicting_evidence:  { label: 'Conflicting Evidence',  color: '#ea580c', bg: '#ffedd5' },
+  unverified:            { label: 'Unverified',            color: '#737686', bg: '#f1f5f9' },
 };
 
 function formatDate(dateStr) {
@@ -44,6 +54,7 @@ export default function Analysis() {
   const [toastMessage, setToastMessage] = useState('');
   const [evidenceStanceFilter, setEvidenceStanceFilter] = useState('all');
   const [evidenceSearchQuery, setEvidenceSearchQuery] = useState('');
+  const [activeViewTab, setActiveViewTab] = useState('all');
 
   useEffect(() => {
     const user = localStorage.getItem('user');
@@ -119,7 +130,48 @@ export default function Analysis() {
     );
   }
 
-  const vc = VERDICT_CONFIG[data.verdict] || VERDICT_CONFIG.UNVERIFIED;
+  // Mathematical Harmonization Guardrail: Guarantee 100% UI consistency
+  let effectiveVerdict = (data.verdict || 'UNVERIFIED').toUpperCase();
+  let effectiveScore = typeof data.truthScore === 'number' ? Math.round(data.truthScore) : 50;
+
+  // Rumor / Debunk Guardrail: If summary or explanation clearly states the assertion is unsubstantiated or denied
+  const summaryAuditText = `${data.summary || ''} ${data.executiveSummary || ''} ${data.overallExplanation || ''} ${data.title || ''}`.toLowerCase();
+  const isExplicitlyDebunked = /unsubstantiated|consistently denied|denied any|direct statements from .* team have .* denied|debunked|fabricated|hoax|fake news|no credible evidence supports|false rumor|untrue rumor|proven false/i.test(summaryAuditText);
+
+  if (isExplicitlyDebunked && (effectiveVerdict === 'MISLEADING' || effectiveVerdict === 'CONFLICTING_EVIDENCE' || effectiveVerdict === 'UNVERIFIED' || effectiveScore > 24)) {
+    effectiveVerdict = 'FALSE';
+    effectiveScore = 15;
+  }
+
+  if (effectiveVerdict === 'FALSE') {
+    if (effectiveScore > 24) {
+      if (effectiveScore >= 75) {
+        // If content scored 90% because it is an official denial/fact-check reporting on a rumor,
+        // the report is factual so verdict is TRUE!
+        effectiveVerdict = 'TRUE';
+      } else {
+        effectiveScore = 15;
+      }
+    }
+  } else if (effectiveVerdict === 'MOSTLY_FALSE') {
+    if (effectiveScore > 44 || effectiveScore < 25) {
+      effectiveScore = 32;
+    }
+  } else if (effectiveVerdict === 'TRUE') {
+    if (effectiveScore < 70) {
+      effectiveScore = 90;
+    }
+  } else if (effectiveVerdict === 'MOSTLY_TRUE') {
+    if (effectiveScore < 60) {
+      effectiveScore = 78;
+    }
+  } else if (effectiveVerdict === 'INSUFFICIENT_EVIDENCE' || effectiveVerdict === 'NOT_ENOUGH_EVIDENCE') {
+    effectiveScore = 50;
+  } else if (effectiveVerdict === 'CONFLICTING_EVIDENCE') {
+    effectiveScore = 48;
+  }
+
+  const vc = VERDICT_CONFIG[effectiveVerdict] || VERDICT_CONFIG.UNVERIFIED;
 
   // Filter evidence list
   const allEvidence = data.evidenceDetails || [];
@@ -227,7 +279,7 @@ export default function Analysis() {
 
               {/* Truth Gauge */}
               <div style={{ textAlign: 'center', flexShrink: 0 }}>
-                <TruthGauge score={data.truthScore} size={180} animate />
+                <TruthGauge score={effectiveScore} size={180} animate />
                 <div style={{ marginTop: 12, fontSize: 13, fontWeight: 700, color: 'var(--color-on-surface-variant)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                   Truth Score
                 </div>
@@ -235,8 +287,92 @@ export default function Analysis() {
             </div>
           </div>
 
+          {/* ── Feature Navigation Tabs ── */}
+          <div style={{
+            display: 'flex',
+            gap: 8,
+            overflowX: 'auto',
+            paddingBottom: 10,
+            marginBottom: 24,
+            borderBottom: '1px solid var(--color-outline-variant)'
+          }}>
+            {[
+              { id: 'all', label: 'All Modules', icon: 'dashboard' },
+              { id: 'report', label: 'Explainable Report', icon: 'description' },
+              { id: 'graph', label: 'Claim–Evidence Graph', icon: 'hub' },
+              { id: 'investigation', label: 'Autonomous Investigation', icon: 'travel_explore' },
+              { id: 'sufficiency', label: 'Sufficiency & Lineage', icon: 'rule' },
+              { id: 'claims', label: 'Granular Claims & Evidence', icon: 'fact_check' },
+            ].map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveViewTab(tab.id)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 16px',
+                  borderRadius: 'var(--radius-full)',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 13,
+                  fontWeight: activeViewTab === tab.id ? 700 : 500,
+                  background: activeViewTab === tab.id ? 'var(--color-primary)' : 'var(--color-surface-container-high)',
+                  color: activeViewTab === tab.id ? '#ffffff' : 'var(--color-on-surface-variant)',
+                  whiteSpace: 'nowrap',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 18 }}>{tab.icon}</span>
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── FEATURE 5: Explainable Fact-Checking Report ── */}
+          {(activeViewTab === 'all' || activeViewTab === 'report') && data.explainableReport && (
+            <div className="animate-fade-in-up">
+              <ExplainableReportCard 
+                report={{ 
+                  ...data.explainableReport, 
+                  overallVerdict: effectiveVerdict,
+                  evidenceSufficiency: effectiveVerdict === 'FALSE' ? 'High (Debunked)' : data.explainableReport.evidenceSufficiency 
+                }} 
+                title={data.title} 
+              />
+            </div>
+          )}
+
+          {/* ── FEATURE 2: Claim–Evidence Knowledge Graph ── */}
+          {(activeViewTab === 'all' || activeViewTab === 'graph') && data.knowledgeGraph && (
+            <div className="animate-fade-in-up">
+              <ClaimEvidenceGraph graphData={data.knowledgeGraph} />
+            </div>
+          )}
+
+          {/* ── FEATURE 1: Autonomous Evidence Investigation ── */}
+          {(activeViewTab === 'all' || activeViewTab === 'investigation') && data.investigationRounds && data.investigationRounds.length > 0 && (
+            <div className="animate-fade-in-up">
+              <EvidenceInvestigationCard investigationRounds={data.investigationRounds} />
+            </div>
+          )}
+
+          {/* ── FEATURE 3 & 4: Evidence Sufficiency & Source Lineage ── */}
+          {(activeViewTab === 'all' || activeViewTab === 'sufficiency') && (
+            <div className="animate-fade-in-up">
+              {data.evidenceEvaluation && (
+                <EvidenceSufficiencyCard evidenceEvaluation={data.evidenceEvaluation} />
+              )}
+              {data.sourceLineage && (
+                <SourceLineageCard sourceLineage={data.sourceLineage} />
+              )}
+            </div>
+          )}
+
           {/* ── 1. Executive News Summary & Key Takeaways Card ── */}
-          <div className="card card-elevated animate-fade-in-up" style={{ marginBottom: 24, animationDelay: '0.05s', padding: 32 }}>
+          {(activeViewTab === 'all' || activeViewTab === 'claims') && (
+            <>
+              <div className="card card-elevated animate-fade-in-up" style={{ marginBottom: 24, animationDelay: '0.05s', padding: 32 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span className="material-symbols-outlined" style={{ color: 'var(--color-primary)', fontSize: 24 }}>summarize</span>
@@ -840,6 +976,8 @@ export default function Analysis() {
                 })}
               </div>
             </div>
+          )}
+          </>
           )}
 
           {/* ── Action Footer ── */}

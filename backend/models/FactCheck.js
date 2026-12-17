@@ -79,7 +79,7 @@ const factCheckSchema = new mongoose.Schema({
   // Analysis Results
   verdict: {
     type: String,
-    enum: ['TRUE', 'MOSTLY_TRUE', 'MISLEADING', 'MOSTLY_FALSE', 'FALSE', 'UNVERIFIED'],
+    enum: ['TRUE', 'MOSTLY_TRUE', 'MISLEADING', 'MOSTLY_FALSE', 'FALSE', 'UNVERIFIED', 'INSUFFICIENT_EVIDENCE', 'NOT_ENOUGH_EVIDENCE', 'CONFLICTING_EVIDENCE'],
     default: 'UNVERIFIED'
   },
   truthScore: { type: Number, min: 0, max: 100, default: 0 },
@@ -98,6 +98,116 @@ const factCheckSchema = new mongoose.Schema({
   reasoningChain: [reasoningStepSchema],
   discrepancies: [discrepancySchema],
   overallExplanation: { type: String },
+
+  // Advanced Agentic Fact-Checking Feature Additions
+  investigationRounds: [{
+    round: { type: Number, required: true },
+    claimIndex: { type: Number, default: 0 },
+    claimText: { type: String },
+    query: { type: String, required: true },
+    queryStrategy: { type: String, default: 'initial' },
+    resultsCount: { type: Number, default: 0 },
+    sourcesRetrieved: [{
+      sourceTitle: { type: String },
+      publisher: { type: String },
+      url: { type: String },
+      sourceType: { type: String, default: 'reputable_news' },
+      publicationDate: { type: String },
+      relevanceScore: { type: Number },
+      domain: { type: String },
+      snippet: { type: String },
+    }],
+    sufficiencyEvaluated: { type: String, default: 'PARTIALLY_SUFFICIENT' },
+    reasoning: { type: String },
+  }],
+
+  knowledgeGraph: {
+    nodes: [{
+      id: { type: String, required: true },
+      label: { type: String, required: true },
+      type: { type: String, required: true }, // 'article' | 'claim' | 'evidence_support' | 'evidence_contradict' | 'evidence_context' | 'source' | 'original_source' | 'verdict'
+      title: { type: String },
+      subtitle: { type: String },
+      data: { type: mongoose.Schema.Types.Mixed },
+    }],
+    edges: [{
+      id: { type: String, required: true },
+      source: { type: String, required: true },
+      target: { type: String, required: true },
+      label: { type: String, required: true }, // 'CONTAINS' | 'SUPPORTED_BY' | 'CONTRADICTED_BY' | 'FROM' | 'ORIGINAL_SOURCE_OF' | 'HAS_VERDICT'
+      relationshipType: { type: String },
+    }],
+  },
+
+  evidenceEvaluation: {
+    evidenceCount: { type: Number, default: 0 },
+    reliableEvidenceCount: { type: Number, default: 0 },
+    supportingEvidenceCount: { type: Number, default: 0 },
+    contradictingEvidenceCount: { type: Number, default: 0 },
+    sourceDiversity: { type: Number, default: 0 },
+    sourceQuality: { type: Number, default: 0 },
+    sourceIndependence: { type: Number, default: 0 },
+    evidenceRelevance: { type: Number, default: 0 },
+    evidenceConsistency: { type: Number, default: 0 },
+    evidenceSufficiency: { type: String, default: 'SUFFICIENT' },
+    uncertaintyScore: { type: Number, default: 0 },
+    confidenceScore: { type: Number, default: 0 },
+    verdictRationale: { type: String },
+  },
+
+  sourceLineage: {
+    primarySource: {
+      title: { type: String },
+      url: { type: String },
+      domain: { type: String },
+      publisher: { type: String },
+      date: { type: String },
+      isIdentified: { type: Boolean, default: false },
+    },
+    originalSourceUrl: { type: String },
+    sourceIndependenceScore: { type: Number, default: 75 },
+    independentSourcesCount: { type: Number, default: 0 },
+    copiedOrSyndicatedCount: { type: Number, default: 0 },
+    lineageTree: [{
+      sourceName: { type: String },
+      url: { type: String },
+      domain: { type: String },
+      role: { type: String }, // 'Original / Primary' | 'Direct Reference' | 'Syndicated / Duplicate' | 'Secondary News'
+      quotedSource: { type: String },
+      independenceRating: { type: String },
+    }],
+    lineageSummary: { type: String },
+  },
+
+  explainableReport: {
+    overallVerdict: { type: String },
+    confidence: { type: Number },
+    evidenceSufficiency: { type: String },
+    mainClaims: [{ type: String }],
+    supportingEvidence: [{
+      sourceTitle: { type: String },
+      sourceDomain: { type: String },
+      publicationDate: { type: String },
+      whySupports: { type: String },
+      sourceUrl: { type: String },
+    }],
+    contradictingEvidence: [{
+      sourceTitle: { type: String },
+      sourceDomain: { type: String },
+      publicationDate: { type: String },
+      whyContradicts: { type: String },
+      sourceUrl: { type: String },
+    }],
+    originalSource: {
+      identified: { type: Boolean, default: false },
+      title: { type: String },
+      url: { type: String },
+      explanation: { type: String },
+    },
+    sourceIndependence: { type: String },
+    uncertaintyExplanation: { type: String },
+    finalReasoning: { type: String },
+  },
 
   // Metadata
   category: {
@@ -128,6 +238,9 @@ factCheckSchema.virtual('verdictLabel').get(function () {
     MOSTLY_FALSE: 'Mostly False',
     FALSE: 'False',
     UNVERIFIED: 'Unverified',
+    INSUFFICIENT_EVIDENCE: 'Insufficient Evidence',
+    NOT_ENOUGH_EVIDENCE: 'Not Enough Evidence',
+    CONFLICTING_EVIDENCE: 'Conflicting Evidence',
   };
   return labels[this.verdict] || 'Unverified';
 });
